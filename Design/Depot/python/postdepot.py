@@ -425,14 +425,14 @@ def _add_euler_bend_to_cell(component: object, waveguide_geometry: dict, bend_ke
     else:
         start_angle = waveguide_geometry["angle"]
     
-    euler_bend = gf.components.bend_euler_all_angle(
+    euler_bend = gf.components.bend_euler(
         radius=bend_radius,
         angle=bend_angle,
         width=width,
     )
     
     bend = gf.Component(f"{bend_key}_{random.randint(10000, 99999)}")
-    bend_ref = bend.add_ref_off_grid(euler_bend)
+    bend_ref = bend.add_ref(euler_bend)
     bend_ref.move(bend_start)
     bend_ref.rotate(math.degrees(start_angle), center=bend_start)
     
@@ -499,6 +499,86 @@ def _add_grating_coupler_to_cell(component: object, waveguide_geometry: dict) ->
     
     gc_ref = component.add_ref(gc)
     gc_ref.move(gc_position)
+
+
+def _build_simple_uturn_waveguide_in_component(component: object, waveguide_geometry: dict, width: float) -> None:
+    """Build a simplified waveguide: straight -> 180° bend -> straight -> GC + circle.
+    
+    This is a simpler alternative to the complex multi-bend chain.
+    """
+    import gdsfactory as gf
+    import random
+    
+    # Extract parameters
+    start_pos = waveguide_geometry["start"]
+    angle_rad = math.radians(waveguide_geometry["angle"])
+    bend_radius = waveguide_geometry["bend_radius"]
+    straight1_length = waveguide_geometry.get("straight1_length", 20.0)
+    straight2_length = waveguide_geometry.get("straight2_length", 20.0)
+    
+    # Direction vector
+    ux = math.cos(angle_rad)
+    uy = math.sin(angle_rad)
+    
+    # === BUILD SIMPLE U-TURN ===
+    # Start position
+    current_pos = start_pos
+    
+    # Straight 1
+    straight1_end = (current_pos[0] + ux * straight1_length, current_pos[1] + uy * straight1_length)
+    
+    # Draw straight 1
+    s1_base = gf.components.straight(length=straight1_length, width=width, layer=(1, 0))
+    s1_ref = component.add_ref(s1_base)
+    s1_ref.move(current_pos)
+    s1_ref.rotate(math.degrees(angle_rad), center=current_pos)
+    
+    # 180 degree bend
+    current_pos = straight1_end
+    bend_180 = gf.components.bend_euler(radius=bend_radius, angle=180, width=width, layer=(1, 0))
+    bend_180_ref = component.add_ref(bend_180)
+    bend_180_ref.move(current_pos)
+    bend_180_ref.rotate(math.degrees(angle_rad), center=current_pos)
+    
+    # Exit position after 180 bend (reversed direction)
+    bend_180_end = (current_pos[0] - ux * bend_radius, current_pos[1] - uy * bend_radius)
+    
+    # Straight 2
+    current_pos = bend_180_end
+    straight2_end = (current_pos[0] - ux * straight2_length, current_pos[1] - uy * straight2_length)
+    
+    s2_base = gf.components.straight(length=straight2_length, width=width, layer=(1, 0))
+    s2_ref = component.add_ref(s2_base)
+    s2_ref.move(current_pos)
+    s2_ref.rotate(math.degrees(angle_rad + math.pi), center=current_pos)
+    
+    # Grating coupler at the end of straight 2
+    gc_center = straight2_end
+    gc_size = 10.0
+    gc = gf.Component(f"grating_coupler_{random.randint(10000, 99999)}")
+    gc.add_polygon(
+        [
+            (-gc_size / 2, -gc_size / 2),
+            (gc_size / 2, -gc_size / 2),
+            (gc_size / 2, gc_size / 2),
+            (-gc_size / 2, gc_size / 2),
+        ],
+        layer=(1, 0),
+    )
+    gc_ref = component.add_ref(gc)
+    gc_ref.move(gc_center)
+    
+    # Circle (ring) at grating coupler position
+    ring_radius = 15.0
+    ring_width = 2.0
+    ring_layer = (24, 0)  # Same layer as NW triangle
+    
+    outer_circle = gf.components.circle(radius=ring_radius, layer=ring_layer)
+    inner_circle = gf.components.circle(radius=ring_radius - ring_width, layer=ring_layer)
+    ring = gf.boolean(A=outer_circle, B=inner_circle, operation="A-B", layer=ring_layer)
+    
+    ring_ref = component.add_ref(ring)
+    ring_ref.move(gc_center)
 
 
 def _build_one_cell_in_subprocess(
@@ -571,32 +651,110 @@ def _calculate_vector_angle_0_360(nw_coords):
         angle_degrees += 360.0
     return angle_degrees
 
+def _build_simple_uturn_waveguide_in_component(component, waveguide_geometry, width):
+    """Build a simplified waveguide: straight -> 180° bend -> straight -> GC + circle."""
+    # Extract parameters
+    start_pos = waveguide_geometry["start"]
+    angle_rad = math.radians(waveguide_geometry["angle"])
+    bend_radius = waveguide_geometry["bend_radius"]
+    straight1_length = waveguide_geometry.get("straight1_length", 20.0)
+    straight2_length = waveguide_geometry.get("straight2_length", 20.0)
+    
+    # Direction vector
+    ux = math.cos(angle_rad)
+    uy = math.sin(angle_rad)
+    
+    # === BUILD SIMPLE U-TURN ===
+    # Start position
+    current_pos = start_pos
+    
+    # Straight 1
+    straight1_end = (current_pos[0] + ux * straight1_length, current_pos[1] + uy * straight1_length)
+    
+    # Draw straight 1
+    s1_base = gf.components.straight(length=straight1_length, width=width, layer=(1, 0))
+    s1_ref = component.add_ref(s1_base)
+    s1_ref.move(current_pos)
+    s1_ref.rotate(math.degrees(angle_rad), center=current_pos)
+    
+    # 180 degree bend
+    current_pos = straight1_end
+    bend_180 = gf.components.bend_euler(radius=bend_radius, angle=180, width=width, layer=(1, 0))
+    bend_180_ref = component.add_ref(bend_180)
+    bend_180_ref.move(current_pos)
+    bend_180_ref.rotate(math.degrees(angle_rad), center=current_pos)
+    
+    # Exit position after 180 bend (reversed direction)
+    bend_180_end = (current_pos[0] - ux * bend_radius, current_pos[1] - uy * bend_radius)
+    
+    # Straight 2
+    current_pos = bend_180_end
+    straight2_end = (current_pos[0] - ux * straight2_length, current_pos[1] - uy * straight2_length)
+    
+    s2_base = gf.components.straight(length=straight2_length, width=width, layer=(1, 0))
+    s2_ref = component.add_ref(s2_base)
+    s2_ref.move(current_pos)
+    s2_ref.rotate(math.degrees(angle_rad + math.pi), center=current_pos)
+    
+    # Grating coupler at the end of straight 2
+    gc_center = straight2_end
+    gc_size = 10.0
+    gc = gf.Component(f"grating_coupler_{random.randint(10000, 99999)}")
+    gc.add_polygon(
+        [
+            (-gc_size / 2, -gc_size / 2),
+            (gc_size / 2, -gc_size / 2),
+            (gc_size / 2, gc_size / 2),
+            (-gc_size / 2, gc_size / 2),
+        ],
+        layer=(1, 0),
+    )
+    gc_ref = component.add_ref(gc)
+    gc_ref.move(gc_center)
+    
+    # Circle (ring) at grating coupler position
+    ring_radius = 15.0
+    ring_width = 2.0
+    ring_layer = (24, 0)
+    
+    outer_circle = gf.components.circle(radius=ring_radius, layer=ring_layer)
+    inner_circle = gf.components.circle(radius=ring_radius - ring_width, layer=ring_layer)
+    ring = gf.boolean(A=outer_circle, B=inner_circle, operation="A-B", layer=ring_layer)
+    
+    ring_ref = component.add_ref(ring)
+    ring_ref.move(gc_center)
+
 # Add waveguide sections if geometry is provided
 if waveguide_geometry:
     width = waveguide_geometry["width"]
+    use_simple_uturn = waveguide_geometry.get("use_simple_uturn", False)
     
-    # Section 0: Main waveguide (from start to end, before bends) - manual polygon
-    start = waveguide_geometry["start"]
-    end = waveguide_geometry["end"]
-    
-    dx_wg = end[0] - start[0]
-    dy_wg = end[1] - start[1]
-    length_wg = math.sqrt(dx_wg * dx_wg + dy_wg * dy_wg)
-    
-    ux = dx_wg / length_wg
-    uy = dy_wg / length_wg
-    px = -uy
-    py = ux
-    hw = width / 2.0
-    
-    corner1 = (start[0] + px * hw, start[1] + py * hw)
-    corner2 = (start[0] - px * hw, start[1] - py * hw)
-    corner3 = (end[0] - px * hw, end[1] - py * hw)
-    corner4 = (end[0] + px * hw, end[1] + py * hw)
-    
-    waveguide_comp = gf.Component(f"waveguide_main_{random.randint(10000, 99999)}")
-    waveguide_comp.add_polygon([corner1, corner2, corner3, corner4], layer=(1, 0))
-    component.add_ref(waveguide_comp)
+    if use_simple_uturn:
+        # Build simplified U-turn waveguide (straight -> 180 bend -> straight -> GC + circle)
+        _build_simple_uturn_waveguide_in_component(component, waveguide_geometry, width)
+    else:
+        # Section 0: Main waveguide (from start to end, before bends) - manual polygon
+        start = waveguide_geometry["start"]
+        end = waveguide_geometry["end"]
+        
+        dx_wg = end[0] - start[0]
+        dy_wg = end[1] - start[1]
+        length_wg = math.sqrt(dx_wg * dx_wg + dy_wg * dy_wg)
+        
+        ux = dx_wg / length_wg
+        uy = dy_wg / length_wg
+        px = -uy
+        py = ux
+        hw = width / 2.0
+        
+        corner1 = (start[0] + px * hw, start[1] + py * hw)
+        corner2 = (start[0] - px * hw, start[1] - py * hw)
+        corner3 = (end[0] - px * hw, end[1] - py * hw)
+        corner4 = (end[0] + px * hw, end[1] + py * hw)
+        
+        waveguide_comp = gf.Component(f"waveguide_main_{random.randint(10000, 99999)}")
+        waveguide_comp.add_polygon([corner1, corner2, corner3, corner4], layer=(1, 0))
+        component.add_ref(waveguide_comp)
 
     # Sections 1-7: port-connected chain from bend1 onward
     bend_radius = waveguide_geometry["bend_radius"]
@@ -610,7 +768,7 @@ if waveguide_geometry:
 
     bend_cell = gf.Component(f"waveguide_chain_{random.randint(10000, 99999)}")
 
-    bend1 = gf.components.bend_euler_all_angle(
+    bend1 = gf.components.bend_euler(
         radius=bend_radius,
         angle=bend1_angle,
         width=width,
@@ -622,7 +780,7 @@ if waveguide_geometry:
         width=width,
         layer=(1, 0),
     )
-    bend_inv = gf.components.bend_euler_all_angle(
+    bend_inv = gf.components.bend_euler(
         radius=bend_radius,
         angle=bend_inv_angle,
         width=width,
@@ -632,7 +790,7 @@ if waveguide_geometry:
     s2_base = gf.components.straight(length=straight2_length, width=width)
     s3_base = gf.components.straight(length=final_length, width=width)
 
-    b1 = bend_cell.add_ref_off_grid(bend1)
+    b1 = bend_cell.add_ref(bend1)
     s1 = bend_cell << s1_base
     s1.connect("o1", b1.ports["o2"])
 
@@ -642,7 +800,7 @@ if waveguide_geometry:
     s2 = bend_cell << s2_base
     s2.connect("o1", b.ports["o2"])
 
-    b2 = bend_cell.add_ref_off_grid(bend_inv)
+    b2 = bend_cell.add_ref(bend_inv)
     b2.connect("o1", s2.ports["o2"])
 
     s3 = bend_cell << s3_base
@@ -652,7 +810,7 @@ if waveguide_geometry:
     bend_cell.add_port("o2", port=s3.ports["o2"])
 
     # Position the full chain so bend1 starts where the main segment ends
-    chain_ref = component.add_ref_off_grid(bend_cell)
+    chain_ref = component.add_ref(bend_cell)
     start_angle_deg = waveguide_geometry["angle"]
     bend1_start = waveguide_geometry["bend1_start"]
     chain_ref.rotate(start_angle_deg, center=(0, 0))
@@ -678,7 +836,7 @@ if waveguide_geometry:
         gc_component = gc_module.create_grating_coupler(name=None, layer=(1, 0), port_width=width)
         print(f"Warning: failed to load GC model '{requested_gc}', using default model. Details: {exc}")
 
-    gc_ref = component.add_ref_off_grid(gc_component)
+    gc_ref = component.add_ref(gc_component)
     gc_ref.connect("o1", chain_ref.ports["o2"])
 
 component.write_gds(gds_path)

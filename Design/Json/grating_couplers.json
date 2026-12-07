@@ -5,7 +5,7 @@
       "component_type": "grating_coupler_elliptical_uniform",
       "n_periods": 36,
       "period": 0.35,
-      "fill_factor": 0.5,
+      "fill_factor": 1.0,
       "taper_length": 24.0,
       "taper_angle": 27.0,
       "wavelength": 0.532,

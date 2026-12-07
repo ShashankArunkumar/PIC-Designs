@@ -1,0 +1,3 @@
+{"level":"INFO","time":1796032475461,"source":"extension","module":"Analytics","msg":"Usage telemetry disabled; PostHog analytics disabled"}
+{"level":"INFO","time":1796032476837,"source":"extension","module":"Analytics","msg":"Usage telemetry disabled; PostHog analytics disabled"}
+{"level":"INFO","time":1796141168228,"source":"extension","module":"RustRpc","code":0,"signal":null,"msg":"child exited"}

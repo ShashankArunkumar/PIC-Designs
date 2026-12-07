@@ -116,6 +116,13 @@ def load_component_with_die(py_path, die_number=None, width=None):
     print(f"Debug: Original py_path: {py_path}")
     print(f"Debug: Resolved py_path: {py_path_str}")
     print(f"Debug: File exists: {resolved_path.exists()}")
+
+    if not resolved_path.exists() and resolved_path.stem == "modified_width_pitch":
+        fallback_path = resolved_path.with_name("width_pitch.py")
+        if fallback_path.exists():
+            print(f"Warning: Missing module '{resolved_path.name}'; using 'width_pitch.py' instead.")
+            resolved_path = fallback_path
+            py_path_str = str(resolved_path)
     
     module_name = resolved_path.stem
     if module_name in sys.modules:
@@ -203,8 +210,11 @@ def calculate_dynamic_chip_size(placements, margin=2000):
 
 def main():
     import json
+    script_dir = Path(__file__).resolve().parent
+    json_dir = script_dir.parent / "Json"
+
     # Load grid config and create grid using chip size from Grid.json
-    config_path = "Json/Grid.json"
+    config_path = json_dir / "Grid.json"
     config = load_config_from_json(config_path)
     if not config:
         print("Failed to load grid configuration.")
@@ -213,7 +223,7 @@ def main():
     print(f"Using chip size from Grid.json: {config['chip_size']}")
     
     # Load placements from placement.json
-    with open("Json/placement.json", "r") as f:
+    with open(json_dir / "placement.json", "r", encoding="utf-8") as f:
         placement_data = json.load(f)
     placements = placement_data["placements"]
     

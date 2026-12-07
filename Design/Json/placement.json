@@ -12,7 +12,7 @@
       "position": [-50, -2000]
     },
     {
-      "py_path": "Python codes/modified_width_pitch.py",
+      "py_path": "Python codes/width_pitch.py",
       "die_number": 3,
       "position": [-50, 3000]
     }

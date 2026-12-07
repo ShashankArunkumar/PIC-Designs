@@ -5,7 +5,7 @@
     "bend_radius": 10,
     "width": 0.3,
     "taper_length": 20,
-    "grating_coupler_model": "GC_1550_TE",
+    "grating_coupler_model": "GC_532_Airclad",
     "layers": {
       "waveguide": [1, 0],
       "text": [3, 0]

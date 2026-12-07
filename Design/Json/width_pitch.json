@@ -13,7 +13,7 @@
     "wg_length": 4000.0,
     "taper_length": 20.0,
     "cross_section_type": "strip",
-    "grating_coupler_model": "GC_1550_TE"
+    "grating_coupler_model": "GC_532_Airclad"
   },
   "p_cascades": {
     "y_spacing": 30.0,
@@ -72,32 +72,5 @@
     "show": true,
     "log": true,
     "export_svg": true
-  },
-  "simulation": {
-    "family": "width_pitch",
-    "enabled": true,
-    "runtime": {
-      "wavelength_um": 1.55,
-      "run_time": 1e-12
-    },
-    "grid": {
-      "mode": "auto",
-      "min_steps_per_wvl": 12,
-      "dl_min_um": 0.02
-    },
-    "boundary": {
-      "preset": "pml_all",
-      "pml_layers": 12
-    },
-    "monitor": {
-      "name": "fields",
-      "plane": "z",
-      "plane_position_um": 0.0,
-      "fields": [
-        "Ex",
-        "Ey",
-        "Ez"
-      ]
-    }
   }
 }
